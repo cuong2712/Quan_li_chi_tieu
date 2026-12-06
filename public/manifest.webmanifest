@@ -1,0 +1,31 @@
+{
+  "name": "My Finance Personal — Quản Lý Tài Chính Cá Nhân",
+  "short_name": "My Finance",
+  "description": "Quản lý tài chính cá nhân VND, đồng bộ ngân hàng tự động qua Open Banking, tối ưu cho iPhone.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f2942",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
