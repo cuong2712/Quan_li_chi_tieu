@@ -12,6 +12,14 @@ import { createLocalSyncPort } from '../src/backend/db/sync-ports';
 import { signLocalSessionToken, verifyLocalSessionToken } from '../src/backend/db/service';
 import { computeAccountBalances, computePeriodMetrics } from '../src/shared/finance/accounting';
 import { suggestCategory } from '../src/shared/finance/categorizer';
+import {
+  formatVietnamDateTime,
+  formatVietnamTime,
+  getVietnamDateKey,
+  normalizeVietnamIso,
+  parseVietnamTimestampMs,
+  toVietnamDatetimeInput,
+} from '../src/shared/finance/datetime';
 import { decryptSecret, encryptSecret, maskAccountNumber, verifySePayWebhookAuth } from '../src/backend/security/crypto';
 
 function makeTestDb() {
@@ -579,5 +587,25 @@ describe('My Finance Personal — 20 Core Security & Business Tests', () => {
     expect(parsed.transactions[0].providerTxId).toBe('48673');
     expect(parsed.transactions[0].direction).toBe('expense');
     expect(parsed.transactions[0].amount).toBe(320000);
+    expect(parsed.transactions[0].occurredAt).toBe('2026-12-06T12:01:00+07:00');
+  });
+
+  it('21. Chuẩn hóa & hiển thị chính xác thời gian giao dịch theo múi giờ Việt Nam (UTC+7)', () => {
+    expect(normalizeVietnamIso('2026-12-08 19:13:00')).toBe('2026-12-08T19:13:00+07:00');
+    expect(normalizeVietnamIso('08/12/2026 19:13:45')).toBe('2026-12-08T19:13:45+07:00');
+    expect(normalizeVietnamIso('2026-12-08T19:13')).toBe('2026-12-08T19:13:00+07:00');
+    expect(normalizeVietnamIso('2026-12-07T18:30:00.000Z')).toBe('2026-12-07T18:30:00.000Z');
+
+    // Legacy ISO without offset (local SQLite) & UTC Z across midnight in VN
+    expect(formatVietnamTime('2026-12-08T19:13:00')).toBe('19:13');
+    expect(formatVietnamDateTime('2026-12-08T19:13:00')).toBe('08/12/2026 19:13');
+    expect(getVietnamDateKey('2026-12-07T18:30:00.000Z')).toBe('2026-12-08');
+    expect(formatVietnamTime('2026-12-07T18:30:00.000Z')).toBe('01:30');
+    expect(toVietnamDatetimeInput('2026-12-07T18:30:00.000Z')).toBe('2026-12-08T01:30');
+
+    // Sorting mixes +07:00 and Z accurately by epoch milliseconds (13:30Z = 20:30 VN > 19:13 VN)
+    expect(parseVietnamTimestampMs('2026-12-08T13:30:00Z')).toBeGreaterThan(
+      parseVietnamTimestampMs('2026-12-08T19:13:00+07:00')
+    );
   });
 });

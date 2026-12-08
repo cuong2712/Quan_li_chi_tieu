@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { buildCsvImportFingerprint } from '@shared/finance/accounting';
 import { suggestCategory } from '@shared/finance/categorizer';
-import { formatVND } from '@frontend/lib/format';
+import { formatDateTimeVi, formatVND, getCurrentVietnamDate, normalizeVietnamIso } from '@frontend/lib/format';
 import { AccountView, CategorizationRule, Category, Transaction } from '@shared/types';
 import { Button } from '../ui/primitives';
 
@@ -93,13 +93,7 @@ export function CsvImportModal({
         if (!rawDate || amount <= 0) return null;
         const description = descCol ? String(r[descCol] || '').trim() : 'Sao kê ngân hàng';
 
-        let occurredAt = rawDate;
-        const dmy = rawDate.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(.*)$/);
-        if (dmy) {
-          occurredAt = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}T09:00:00`;
-        } else if (occurredAt.length === 10) {
-          occurredAt = `${occurredAt}T09:00:00`;
-        }
+        const occurredAt = normalizeVietnamIso(rawDate);
 
         const fp = buildCsvImportFingerprint(occurredAt, direction, amount, description);
         const isDuplicate = existingFingerprints.has(fp) || seen.has(fp);
@@ -176,7 +170,7 @@ export function CsvImportModal({
   }
 
   function downloadSampleCsv() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getCurrentVietnamDate();
     const csv = `\uFEFFNgay,Noi dung giao dich,So tien\n${today},Thanh toan WinMart sieu thi,-320000\n${today},ShopeePay don hang thoi trang,-480000\n${today},Highlands Coffee,-55000\n${today},GrabCar di lam,-85000\n${today},Cong ty tra luong thang,22000000\n`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -351,7 +345,7 @@ export function CsvImportModal({
                       />
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 truncate">{r.description}</div>
-                        <div className="text-[11px] text-slate-500">{r.occurredAt.slice(0, 10)}</div>
+                        <div className="text-[11px] text-slate-500">{formatDateTimeVi(r.occurredAt)}</div>
                       </div>
                     </label>
 

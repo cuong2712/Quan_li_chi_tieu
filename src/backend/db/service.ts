@@ -5,6 +5,7 @@ import { BankProviderError } from '@backend/banking/provider';
 import { buildCsvImportFingerprint, runBankSync } from '@backend/banking/sync-engine';
 import { computeAccountBalances, roundMoney } from '@shared/finance/accounting';
 import { suggestCategory } from '@shared/finance/categorizer';
+import { getCurrentVietnamDate, normalizeVietnamIso, shiftMonthStr } from '@shared/finance/datetime';
 import { decryptSecret, encryptSecret, maskAccountNumber } from '@backend/security/crypto';
 import { createSupabaseServerClient, createSupabaseServiceClient, isSupabaseConfigured } from '@backend/supabase/server';
 import {
@@ -514,10 +515,9 @@ export async function getFinanceSnapshot(ctx: AuthenticatedContext): Promise<Fin
 
 function processRecurringAndAlertsLocal(db: ReturnType<typeof getLocalDb>, userId: string) {
   const now = new Date();
-  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const today = getCurrentVietnamDate();
   const curMonth = today.slice(0, 7);
-  const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const prevMonth = `${prevD.getFullYear()}-${pad2(prevD.getMonth() + 1)}`;
+  const prevMonth = shiftMonthStr(curMonth, -1);
 
   const profile = db.prepare(`SELECT alert_settings FROM profiles WHERE id = ?`).get(userId) as
     | { alert_settings: string }
@@ -568,7 +568,7 @@ function processRecurringAndAlertsLocal(db: ReturnType<typeof getLocalDb>, userI
           String(r.category_id),
           String(r.direction),
           Number(r.amount),
-          `${due}T08:00:00`,
+          `${due}T08:00:00+07:00`,
           `${r.title} (Định kỳ)`,
           String(r.note || ''),
           String(r.id),
@@ -688,8 +688,7 @@ function processRecurringAndAlertsLocal(db: ReturnType<typeof getLocalDb>, userI
 }
 
 async function processRecurringAndAlertsSupabase(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
-  const now = new Date();
-  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const today = getCurrentVietnamDate();
   const { data: dueRules } = await supabase
     .from('recurring_rules')
     .select('*')
@@ -711,7 +710,7 @@ async function processRecurringAndAlertsSupabase(supabase: Awaited<ReturnType<ty
           category_id: r.category_id,
           direction: r.direction,
           amount: r.amount,
-          occurred_at: `${due}T08:00:00Z`,
+          occurred_at: `${due}T08:00:00+07:00`,
           description: `${r.title} (Định kỳ)`,
           user_note: r.note || '',
           status: 'posted',
@@ -846,6 +845,8 @@ export async function createManualTransaction(
     userNote?: string;
   }
 ) {
+  const normalizedOccurredAt = normalizeVietnamIso(input.occurredAt);
+
   if (ctx.mode === 'supabase') {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.from('transactions').insert({
@@ -855,7 +856,7 @@ export async function createManualTransaction(
       category_id: input.direction === 'transfer' ? null : input.categoryId || null,
       direction: input.direction,
       amount: input.amount,
-      occurred_at: input.occurredAt,
+      occurred_at: normalizedOccurredAt,
       description: input.description || '',
       user_note: input.userNote || '',
       status: 'posted',
@@ -880,7 +881,7 @@ export async function createManualTransaction(
     input.direction === 'transfer' ? null : input.categoryId || null,
     input.direction,
     input.amount,
-    input.occurredAt,
+    normalizedOccurredAt,
     input.description || '',
     input.userNote || '',
     now,
@@ -933,7 +934,7 @@ export async function updateTransactionSafe(
       if (patch.amount !== undefined) updateData.amount = patch.amount;
       if (patch.accountId) updateData.account_id = patch.accountId;
       if (patch.toAccountId !== undefined) updateData.to_account_id = patch.toAccountId;
-      if (patch.occurredAt) updateData.occurred_at = patch.occurredAt;
+      if (patch.occurredAt) updateData.occurred_at = normalizeVietnamIso(patch.occurredAt);
       if (patch.description !== undefined) updateData.description = patch.description;
     }
 
@@ -989,7 +990,7 @@ export async function updateTransactionSafe(
     (!isBankOrigin && patch.toAccountId !== undefined
       ? patch.toAccountId
       : (existing.to_account_id as string | null)) ?? null,
-    !isBankOrigin && patch.occurredAt ? patch.occurredAt : String(existing.occurred_at),
+    !isBankOrigin && patch.occurredAt ? normalizeVietnamIso(patch.occurredAt) : String(existing.occurred_at),
     !isBankOrigin && patch.description !== undefined ? patch.description : String(existing.description || ''),
     now,
     txId,
@@ -1407,19 +1408,22 @@ export async function importCsvTransactions(
     const supabase = await createSupabaseServerClient();
     const toInsert = rows
       .filter((r) => r.include)
-      .map((r) => ({
-        user_id: ctx.userId,
-        account_id: r.accountId,
-        category_id: r.categoryId,
-        direction: r.direction,
-        amount: r.amount,
-        occurred_at: r.occurredAt,
-        description: r.description,
-        status: 'posted',
-        source_kind: 'csv_import',
-        import_fingerprint: buildCsvImportFingerprint(r.occurredAt, r.direction, r.amount, r.description),
-        needs_review: !r.categoryId,
-      }));
+      .map((r) => {
+        const normalizedOccurredAt = normalizeVietnamIso(r.occurredAt);
+        return {
+          user_id: ctx.userId,
+          account_id: r.accountId,
+          category_id: r.categoryId,
+          direction: r.direction,
+          amount: r.amount,
+          occurred_at: normalizedOccurredAt,
+          description: r.description,
+          status: 'posted',
+          source_kind: 'csv_import',
+          import_fingerprint: buildCsvImportFingerprint(normalizedOccurredAt, r.direction, r.amount, r.description),
+          needs_review: !r.categoryId,
+        };
+      });
     if (toInsert.length > 0) {
       const { error } = await supabase.from('transactions').insert(toInsert);
       if (error) throw new Error(error.message);
@@ -1440,6 +1444,7 @@ export async function importCsvTransactions(
   try {
     for (const r of rows) {
       if (!r.include) continue;
+      const normalizedOccurredAt = normalizeVietnamIso(r.occurredAt);
       ins.run(
         crypto.randomUUID(),
         ctx.userId,
@@ -1447,9 +1452,9 @@ export async function importCsvTransactions(
         r.categoryId,
         r.direction,
         r.amount,
-        r.occurredAt,
+        normalizedOccurredAt,
         r.description,
-        buildCsvImportFingerprint(r.occurredAt, r.direction, r.amount, r.description),
+        buildCsvImportFingerprint(normalizedOccurredAt, r.direction, r.amount, r.description),
         r.categoryId ? 0 : 1,
         now,
         now

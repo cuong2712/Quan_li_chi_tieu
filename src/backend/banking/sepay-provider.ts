@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { maskAccountNumber, verifySePayWebhookAuth } from '@backend/security/crypto';
+import { normalizeVietnamIso } from '@shared/finance/datetime';
 import {
   BankIntegrationProvider,
   BankProviderError,
@@ -225,7 +226,7 @@ export class SePayProvider implements BankIntegrationProvider {
         bankBin: a.bank_bin ? String(a.bank_bin) : undefined,
         postedBalance: Number.isFinite(bal) ? bal : null,
         availableBalance: Number.isFinite(bal) ? bal : null,
-        balanceAsOf: a.last_transaction ? String(a.last_transaction) : new Date().toISOString(),
+        balanceAsOf: a.last_transaction ? normalizeVietnamIso(String(a.last_transaction)) : new Date().toISOString(),
       };
     });
   }
@@ -251,8 +252,8 @@ export class SePayProvider implements BankIntegrationProvider {
         if (Number.isFinite(numId) && numId > maxNumericId) maxNumericId = numId;
 
         const accId = String(t.bank_account_id || t.account_number || accounts[0]?.providerAccountId || 'primary');
-        const dateRaw = String(t.transaction_date || new Date().toISOString());
-        const occurredAt = dateRaw.includes(' ') && !dateRaw.includes('T') ? dateRaw.replace(' ', 'T') : dateRaw;
+        const dateRaw = t.transaction_date ? String(t.transaction_date) : new Date().toISOString();
+        const occurredAt = normalizeVietnamIso(dateRaw);
 
         return {
           providerTxId: idStr,
@@ -304,8 +305,8 @@ export class SePayProvider implements BankIntegrationProvider {
     const transferType = String(body.transferType || '').toLowerCase();
     const transferAmount = Math.abs(Number(body.transferAmount || 0));
     const accNum = body.accountNumber ? String(body.accountNumber) : null;
-    const dateRaw = String(body.transactionDate || new Date().toISOString());
-    const occurredAt = dateRaw.includes(' ') && !dateRaw.includes('T') ? dateRaw.replace(' ', 'T') : dateRaw;
+    const dateRaw = body.transactionDate ? String(body.transactionDate) : new Date().toISOString();
+    const occurredAt = normalizeVietnamIso(dateRaw);
 
     const tx: NormalizedProviderTransaction | null =
       transferAmount > 0 && (transferType === 'in' || transferType === 'out')

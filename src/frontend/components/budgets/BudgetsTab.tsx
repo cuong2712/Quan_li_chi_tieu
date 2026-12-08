@@ -13,7 +13,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
-import { formatDateVi, formatVND, getCurrentMonth, shiftMonthStr } from '@frontend/lib/format';
+import { formatDateVi, formatVND, getCurrentMonth, getCurrentVietnamDate, getVietnamMonthKey, shiftMonthStr } from '@frontend/lib/format';
 import { FinanceSnapshot, FrequencyType } from '@shared/types';
 import { IconBadge } from '../ui/IconBadge';
 import { Badge, Button, Card } from '../ui/primitives';
@@ -53,7 +53,7 @@ export function BudgetsTab({ snapshot, onRefresh }: BudgetsTabProps) {
   const [rCatId, setRCatId] = useState(expenseCats[0]?.id || '');
   const [rAccId, setRAccId] = useState(snapshot.accounts[0]?.id || '');
   const [rFreq, setRFreq] = useState<FrequencyType>('monthly');
-  const [rDue, setRDue] = useState(new Date().toISOString().slice(0, 10));
+  const [rDue, setRDue] = useState(getCurrentVietnamDate());
 
   const { postedByCat, pendingByCat, prevPostedByCat } = useMemo(() => {
     const p: Record<string, number> = {};
@@ -61,7 +61,7 @@ export function BudgetsTab({ snapshot, onRefresh }: BudgetsTabProps) {
     const prevP: Record<string, number> = {};
     for (const tx of snapshot.transactions) {
       if (tx.direction !== 'expense' || tx.status === 'cancelled' || tx.linkedToTxId || !tx.categoryId) continue;
-      const m = tx.occurredAt.slice(0, 7);
+      const m = getVietnamMonthKey(tx.occurredAt);
       if (m === month) {
         if (tx.status === 'pending') pend[tx.categoryId] = (pend[tx.categoryId] || 0) + tx.amount;
         else p[tx.categoryId] = (p[tx.categoryId] || 0) + tx.amount;

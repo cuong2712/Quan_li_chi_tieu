@@ -1,4 +1,5 @@
 ﻿import { AccountView, BankConnectionView, Transaction } from '@shared/types';
+import { getVietnamDateKey } from './datetime';
 
 /**
  * Làm tròn tiền tệ chính xác theo đơn vị VND (tránh sai số dấu phẩy động).
@@ -117,7 +118,7 @@ export function computePeriodMetrics(
 
   for (const tx of transactions) {
     if (tx.status === 'cancelled' || tx.linkedToTxId) continue;
-    const d = tx.occurredAt.slice(0, 10);
+    const d = getVietnamDateKey(tx.occurredAt);
     if (d < startIso || d > endIso) continue;
     if (tx.direction === 'transfer') continue;
 
@@ -162,7 +163,7 @@ export function buildCsvImportFingerprint(
   amount: number,
   description: string
 ): string {
-  const day = occurredAt.slice(0, 10);
+  const day = getVietnamDateKey(occurredAt);
   const normDesc = description.trim().toLowerCase().replace(/\s+/g, ' ');
   return `${day}|${direction}|${Math.round(amount)}|${normDesc}`;
 }

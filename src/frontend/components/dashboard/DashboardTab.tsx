@@ -31,6 +31,8 @@ import {
   formatDateVi,
   formatVND,
   getCurrentMonth,
+  getVietnamDateKey,
+  getVietnamMonthKey,
   pad2,
   shiftMonthStr,
 } from '@frontend/lib/format';
@@ -138,7 +140,7 @@ export function DashboardTab({ snapshot, onQuickAdd, onNavigate, onSyncBank }: D
     for (const tx of snapshot.transactions) {
       if (tx.status === 'cancelled' || tx.status === 'pending' || tx.linkedToTxId) continue;
       if (tx.direction !== 'expense') continue;
-      const d = tx.occurredAt.slice(0, 10);
+      const d = getVietnamDateKey(tx.occurredAt);
       if (d < startIso || d > endIso) continue;
       const key = tx.categoryId || 'unclassified';
       map[key] = (map[key] || 0) + tx.amount;
@@ -157,7 +159,7 @@ export function DashboardTab({ snapshot, onQuickAdd, onNavigate, onSyncBank }: D
       snapshot.transactions
         .filter((t) => t.direction === 'expense' && t.status !== 'cancelled' && !t.linkedToTxId)
         .filter((t) => {
-          const d = t.occurredAt.slice(0, 10);
+          const d = getVietnamDateKey(t.occurredAt);
           return d >= startIso && d <= endIso;
         })
         .sort((a, b) => b.amount - a.amount)
@@ -174,7 +176,7 @@ export function DashboardTab({ snapshot, onQuickAdd, onNavigate, onSyncBank }: D
     const m: Record<string, number> = {};
     for (const tx of snapshot.transactions) {
       if (tx.direction !== 'expense' || tx.status === 'cancelled' || tx.status === 'pending' || tx.linkedToTxId) continue;
-      if (tx.occurredAt.slice(0, 7) !== curMonth || !tx.categoryId) continue;
+      if (getVietnamMonthKey(tx.occurredAt) !== curMonth || !tx.categoryId) continue;
       m[tx.categoryId] = (m[tx.categoryId] || 0) + tx.amount;
     }
     return m;
@@ -530,7 +532,10 @@ export function DashboardTab({ snapshot, onQuickAdd, onNavigate, onSyncBank }: D
                   <div key={tx.id} className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <IconBadge icon={cat?.icon || 'tag'} color={cat?.color || '#64748b'} size="sm" />
-                      <span className="truncate font-medium text-slate-800">{tx.description || cat?.name || 'Chi tiêu'}</span>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-slate-800">{tx.description || cat?.name || 'Chi tiêu'}</div>
+                        <div className="text-[10px] text-slate-400 tabular-nums">{formatDateTimeVi(tx.occurredAt)}</div>
+                      </div>
                     </div>
                     <span className="font-bold text-rose-600 tabular-nums shrink-0">-{formatVND(tx.amount)}</span>
                   </div>

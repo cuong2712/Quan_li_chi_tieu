@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/sync-banks",
-      "schedule": "0 */4 * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }

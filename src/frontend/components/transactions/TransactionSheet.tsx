@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ArrowRightLeft, Link2, Lock, TrendingDown, TrendingUp, X } from 'lucide-react';
-import { formatVND, getLocalDatetimeInput } from '@frontend/lib/format';
+import { formatDateTimeVi, formatVND, getLocalDatetimeInput, toVietnamDatetimeInput } from '@frontend/lib/format';
 import { AccountView, Category, Transaction, TransactionDirection } from '@shared/types';
 import { IconBadge } from '../ui/IconBadge';
 import { Button } from '../ui/primitives';
@@ -59,7 +59,7 @@ export function TransactionSheet({
       setAccountId(editingTx.accountId);
       setToAccountId(editingTx.toAccountId || accounts.find((a) => a.id !== editingTx.accountId)?.id || '');
       setCategoryId(editingTx.categoryId || '');
-      setOccurredAt(editingTx.occurredAt.slice(0, 16));
+      setOccurredAt(toVietnamDatetimeInput(editingTx.occurredAt));
       setDescription(editingTx.description || '');
       setUserNote(editingTx.userNote || '');
       setNeedsReview(editingTx.needsReview);
@@ -445,7 +445,7 @@ export function TransactionSheet({
                   <option value="">Chọn giao dịch ngân hàng tương ứng...</option>
                   {bankCandidates.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.occurredAt.slice(0, 10)} — {formatVND(c.amount)} — {c.description.slice(0, 35)}
+                      {formatDateTimeVi(c.occurredAt)} — {formatVND(c.amount)} — {c.description.slice(0, 35)}
                     </option>
                   ))}
                 </select>

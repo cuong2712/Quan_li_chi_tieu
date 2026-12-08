@@ -26,8 +26,10 @@ import {
   ACCOUNT_TYPE_LABELS,
   formatCompactVND,
   formatDateVi,
+  formatTimeVi,
   formatVND,
   getCurrentMonth,
+  getVietnamDateKey,
   pad2,
   shiftMonthStr,
   TX_SOURCE_LABELS,
@@ -101,7 +103,7 @@ export function ReportsTab({ snapshot }: ReportsTabProps) {
     () =>
       snapshot.transactions.filter((tx) => {
         if (tx.status === 'cancelled' || tx.status === 'pending' || tx.linkedToTxId) return false;
-        const d = tx.occurredAt.slice(0, 10);
+        const d = getVietnamDateKey(tx.occurredAt);
         return d >= startIso && d <= endIso;
       }),
     [snapshot.transactions, startIso, endIso]
@@ -131,7 +133,7 @@ export function ReportsTab({ snapshot }: ReportsTabProps) {
     if (prevStart && prevEnd) {
       for (const tx of snapshot.transactions) {
         if (tx.direction !== 'expense' || tx.status === 'cancelled' || tx.status === 'pending' || tx.linkedToTxId) continue;
-        const d = tx.occurredAt.slice(0, 10);
+        const d = getVietnamDateKey(tx.occurredAt);
         if (d >= prevStart && d <= prevEnd) {
           const cid = tx.categoryId || 'unclassified';
           prevCat[cid] = (prevCat[cid] || 0) + tx.amount;
@@ -186,7 +188,7 @@ export function ReportsTab({ snapshot }: ReportsTabProps) {
 
   function buildExportRows() {
     return periodTxs.map((tx) => ({
-      'Thời gian': tx.occurredAt.slice(0, 16).replace('T', ' '),
+      'Thời gian': `${getVietnamDateKey(tx.occurredAt)} ${formatTimeVi(tx.occurredAt)}`,
       'Loại': tx.direction === 'income' ? 'Thu nhập' : tx.direction === 'expense' ? 'Chi tiêu' : 'Chuyển khoản nội bộ',
       'Danh mục': tx.categoryId ? catMap[tx.categoryId]?.name || '' : tx.direction === 'transfer' ? 'Chuyển nội bộ' : 'Chưa phân loại',
       'Tài khoản': accMap[tx.accountId]?.name || '',

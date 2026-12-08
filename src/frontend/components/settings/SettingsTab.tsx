@@ -15,7 +15,16 @@ import {
   Smartphone,
   Unlink,
 } from 'lucide-react';
-import { BANK_STATUS_LABELS, formatDateTimeVi, formatVND, TX_SOURCE_LABELS, TX_STATUS_LABELS } from '@frontend/lib/format';
+import {
+  BANK_STATUS_LABELS,
+  formatDateTimeVi,
+  formatTimeVi,
+  formatVND,
+  getCurrentVietnamDate,
+  getVietnamDateKey,
+  TX_SOURCE_LABELS,
+  TX_STATUS_LABELS,
+} from '@frontend/lib/format';
 import { AlertSettings, FinanceSnapshot } from '@shared/types';
 import { Badge, Button, Card } from '../ui/primitives';
 
@@ -132,7 +141,7 @@ export function SettingsTab({ snapshot, onRefresh, onLogout }: SettingsTabProps)
     const catMap = Object.fromEntries(snapshot.categories.map((c) => [c.id, c]));
     const accMap = Object.fromEntries(snapshot.accounts.map((a) => [a.id, a]));
     return snapshot.transactions.map((tx) => ({
-      'Thời gian': tx.occurredAt.slice(0, 16).replace('T', ' '),
+      'Thời gian': `${getVietnamDateKey(tx.occurredAt)} ${formatTimeVi(tx.occurredAt)}`,
       'Loại': tx.direction === 'income' ? 'Thu nhập' : tx.direction === 'expense' ? 'Chi tiêu' : 'Chuyển ví',
       'Danh mục': tx.categoryId ? catMap[tx.categoryId]?.name || '' : tx.direction === 'transfer' ? 'Chuyển nội bộ' : 'Chưa phân loại',
       'Tài khoản': accMap[tx.accountId]?.name || '',
@@ -148,7 +157,7 @@ export function SettingsTab({ snapshot, onRefresh, onLogout }: SettingsTabProps)
     const ws = XLSX.utils.json_to_sheet(buildAllTxExportRows());
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'TatCaGiaoDich');
-    XLSX.writeFile(wb, `MyFinance_TatCaGiaoDich_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `MyFinance_TatCaGiaoDich_${getCurrentVietnamDate()}.xlsx`);
   }
 
   function exportAllCsv() {
@@ -158,7 +167,7 @@ export function SettingsTab({ snapshot, onRefresh, onLogout }: SettingsTabProps)
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `MyFinance_TatCaGiaoDich_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `MyFinance_TatCaGiaoDich_${getCurrentVietnamDate()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -168,7 +177,7 @@ export function SettingsTab({ snapshot, onRefresh, onLogout }: SettingsTabProps)
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `MyFinance_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `MyFinance_Backup_${getCurrentVietnamDate()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }

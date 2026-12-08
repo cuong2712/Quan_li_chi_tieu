@@ -1,4 +1,30 @@
 import { BankConnectionStatus, TransactionSourceKind, TransactionStatus } from '@shared/types';
+import {
+  formatVietnamDate,
+  formatVietnamDateTime,
+  formatVietnamTime,
+  getCurrentVietnamDate,
+  getCurrentVietnamMonth,
+  getVietnamDateKey,
+  getVietnamMonthKey,
+  normalizeVietnamIso,
+  pad2,
+  parseVietnamTimestampMs,
+  shiftMonthStr,
+  toVietnamDatetimeInput,
+} from '@shared/finance/datetime';
+
+export {
+  formatVietnamTime as formatTimeVi,
+  getCurrentVietnamDate,
+  getVietnamDateKey,
+  getVietnamMonthKey,
+  normalizeVietnamIso,
+  pad2,
+  parseVietnamTimestampMs,
+  shiftMonthStr,
+  toVietnamDatetimeInput,
+};
 
 export function formatVND(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return 'Cần đối chiếu';
@@ -14,38 +40,20 @@ export function formatCompactVND(amount: number): string {
   return `${sign}${Math.round(abs)}`;
 }
 
-export function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
 export function getCurrentMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
-}
-
-export function shiftMonthStr(ym: string, delta: number): string {
-  const [y, m] = ym.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  return getCurrentVietnamMonth();
 }
 
 export function getLocalDatetimeInput(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return toVietnamDatetimeInput();
 }
 
 export function formatDateTimeVi(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace('T', ' ');
-  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return formatVietnamDateTime(iso);
 }
 
 export function formatDateVi(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const part = iso.slice(0, 10);
-  const [y, m, d] = part.split('-');
-  return y && m && d ? `${d}/${m}/${y}` : iso;
+  return formatVietnamDate(iso);
 }
 
 export const BANK_STATUS_LABELS: Record<BankConnectionStatus, { label: string; tone: 'slate' | 'amber' | 'blue' | 'emerald' | 'rose' }> = {

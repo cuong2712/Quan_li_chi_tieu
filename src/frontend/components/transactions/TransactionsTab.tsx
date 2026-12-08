@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Clock,
   Landmark,
   Link2,
   Pencil,
@@ -17,7 +18,10 @@ import {
   ACCOUNT_TYPE_LABELS,
   formatDateTimeVi,
   formatDateVi,
+  formatTimeVi,
   formatVND,
+  getVietnamDateKey,
+  parseVietnamTimestampMs,
   TX_SOURCE_LABELS,
   TX_STATUS_LABELS,
 } from '@frontend/lib/format';
@@ -73,7 +77,7 @@ export function TransactionsTab({ snapshot, onEditTx, onOpenImport, onRefresh }:
       if (catFilter !== 'all' && catFilter !== 'unclassified' && tx.categoryId !== catFilter) return false;
       if (sourceFilter !== 'all' && tx.sourceKind !== sourceFilter) return false;
       if (statusFilter !== 'all' && tx.status !== statusFilter) return false;
-      const d = tx.occurredAt.slice(0, 10);
+      const d = getVietnamDateKey(tx.occurredAt);
       if (dateFrom && d < dateFrom) return false;
       if (dateTo && d > dateTo) return false;
       if (q) {
@@ -87,13 +91,13 @@ export function TransactionsTab({ snapshot, onEditTx, onOpenImport, onRefresh }:
 
     if (sortBy === 'amount_desc') return [...list].sort((a, b) => b.amount - a.amount);
     if (sortBy === 'amount_asc') return [...list].sort((a, b) => a.amount - b.amount);
-    return [...list].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    return [...list].sort((a, b) => parseVietnamTimestampMs(b.occurredAt) - parseVietnamTimestampMs(a.occurredAt));
   }, [snapshot.transactions, dirFilter, accFilter, catFilter, sourceFilter, statusFilter, dateFrom, dateTo, search, sortBy, catMap, accMap]);
 
   const groupedByDate = useMemo(() => {
     const map: Record<string, Transaction[]> = {};
     for (const tx of filtered) {
-      const day = tx.occurredAt.slice(0, 10);
+      const day = getVietnamDateKey(tx.occurredAt);
       if (!map[day]) map[day] = [];
       map[day].push(tx);
     }
@@ -408,10 +412,22 @@ export function TransactionsTab({ snapshot, onEditTx, onOpenImport, onRefresh }:
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                              {cat?.name || (tx.direction === 'transfer' ? 'Chuyển nội bộ' : 'Chưa phân loại')} • {acc?.name}
-                              {tx.counterpartyName ? ` • ${tx.counterpartyName}` : ''}
-                              {tx.providerSyncedAt ? ` • Đồng bộ: ${formatDateTimeVi(tx.providerSyncedAt)}` : ''}
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
+                              <span
+                                className="inline-flex items-center gap-1 font-semibold text-slate-700 tabular-nums"
+                                title={`Thời gian giao dịch thực tế: ${formatDateTimeVi(tx.occurredAt)}`}
+                              >
+                                <Clock className="w-3 h-3 text-slate-400" />
+                                {formatTimeVi(tx.occurredAt)}
+                              </span>
+                              <span>•</span>
+                              <span>{cat?.name || (tx.direction === 'transfer' ? 'Chuyển nội bộ' : 'Chưa phân loại')}</span>
+                              <span>•</span>
+                              <span>{acc?.name}</span>
+                              {tx.counterpartyName ? <span>• {tx.counterpartyName}</span> : null}
+                              {tx.providerSyncedAt ? (
+                                <span className="text-slate-400">• Đồng bộ lúc {formatDateTimeVi(tx.providerSyncedAt)}</span>
+                              ) : null}
                             </div>
                           </div>
                         </div>
