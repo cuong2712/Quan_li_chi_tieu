@@ -96,6 +96,26 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
   return { userId: row.id, email: row.email, mode: 'local_sqlite' };
 }
 
+function translateSupabaseAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('already registered') || lower.includes('already been registered')) {
+    return 'Email này đã được đăng ký. Hãy chuyển sang tab Đăng nhập.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Tài khoản chưa xác nhận email. Vui lòng mở hộp thư bấm link xác nhận (hoặc tắt Confirm email trong Supabase Authentication).';
+  }
+  if (lower.includes('invalid login credentials')) {
+    return 'Sai email hoặc mật khẩu (nếu mới tạo tài khoản, hãy kiểm tra xem đã xác nhận email chưa).';
+  }
+  if (lower.includes('rate limit')) {
+    return 'Supabase đang tạm giới hạn gửi email xác nhận. Hãy đợi vài phút hoặc tắt Confirm email trong Supabase Authentication → Sign In / Providers → Email.';
+  }
+  if (lower.includes('signup is disabled') || lower.includes('signups not allowed')) {
+    return 'Supabase đang tắt cho phép đăng ký mới (Allow new users to sign up). Hãy bật lại trong Supabase Authentication.';
+  }
+  return message;
+}
+
 export async function registerUser(email: string, password: string, displayName: string) {
   if (isSignupDisabled()) {
     throw new Error('Đăng ký công khai đã bị tắt bởi chủ sở hữu.');
@@ -107,14 +127,28 @@ export async function registerUser(email: string, password: string, displayName:
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
-      options: { data: { display_name: displayName } },
+      options: { data: { display_name: displayName.trim() } },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(translateSupabaseAuthError(error.message));
     if (!data.user) throw new Error('Vui lòng xác nhận email trước khi đăng nhập.');
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('Email này đã được đăng ký trước đó. Hãy chuyển sang tab Đăng nhập.');
+    }
+    if (!data.session) {
+      return {
+        userId: data.user.id,
+        sessionToken: null as string | null,
+        requiresEmailConfirmation: true,
+      };
+    }
     await ensureSupabaseUserBootstrap(supabase, data.user);
-    return { userId: data.user.id, sessionToken: null as string | null };
+    return {
+      userId: data.user.id,
+      sessionToken: null as string | null,
+      requiresEmailConfirmation: false,
+    };
   }
 
   const db = getLocalDb();
@@ -136,7 +170,7 @@ export async function registerUser(email: string, password: string, displayName:
     db.exec('ROLLBACK');
     throw err;
   }
-  return { userId, sessionToken: signLocalSessionToken(userId) };
+  return { userId, sessionToken: signLocalSessionToken(userId), requiresEmailConfirmation: false };
 }
 
 export async function loginUser(email: string, password: string) {
@@ -146,8 +180,10 @@ export async function loginUser(email: string, password: string) {
 
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error || !data.user) throw new Error(error?.message || 'Sai email hoặc mật khẩu.');
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error || !data.user) {
+      throw new Error(translateSupabaseAuthError(error?.message || 'Sai email hoặc mật khẩu.'));
+    }
     await ensureSupabaseUserBootstrap(supabase, data.user);
     return { userId: data.user.id, sessionToken: null as string | null };
   }

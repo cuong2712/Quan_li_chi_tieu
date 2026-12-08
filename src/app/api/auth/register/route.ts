@@ -20,12 +20,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Dữ liệu không hợp lệ.' }, { status: 400 });
     }
 
-    const { sessionToken } = await registerUser(
+    const { sessionToken, requiresEmailConfirmation } = await registerUser(
       parsed.data.email,
       parsed.data.password,
       parsed.data.displayName
     );
-    const res = NextResponse.json({ ok: true }, { status: 201 });
+    const res = NextResponse.json(
+      {
+        ok: true,
+        requiresEmailConfirmation: Boolean(requiresEmailConfirmation),
+      },
+      { status: 201 }
+    );
     if (sessionToken) {
       res.cookies.set(LOCAL_SESSION_COOKIE_NAME, sessionToken, {
         httpOnly: true,

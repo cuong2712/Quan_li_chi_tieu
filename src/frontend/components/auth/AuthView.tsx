@@ -16,10 +16,12 @@ export function AuthView({ signupDisabled, onAuthenticated }: AuthViewProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
@@ -31,6 +33,13 @@ export function AuthView({ signupDisabled, onAuthenticated }: AuthViewProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Xác thực thất bại.');
+      if (mode === 'register' && data.requiresEmailConfirmation) {
+        setNotice(
+          'Đã tạo tài khoản thành công! Vui lòng mở email để bấm link xác nhận rồi quay lại Đăng nhập (hoặc tắt "Confirm email" trong Supabase Authentication → Providers → Email).'
+        );
+        setMode('login');
+        return;
+      }
       await onAuthenticated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Có lỗi xảy ra');
@@ -150,6 +159,12 @@ export function AuthView({ signupDisabled, onAuthenticated }: AuthViewProps) {
             {error && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
                 {error}
+              </div>
+            )}
+
+            {notice && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+                {notice}
               </div>
             )}
 

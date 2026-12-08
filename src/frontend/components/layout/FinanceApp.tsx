@@ -44,20 +44,28 @@ export function FinanceApp({ initialSnapshot, signupDisabled }: FinanceAppProps)
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
 
-  const refreshSnapshot = useCallback(async () => {
+  const refreshSnapshot = useCallback(async (throwOnError = false) => {
     const res = await fetch('/api/bootstrap', { cache: 'no-store' });
     if (res.status === 401) {
       setSnapshot(null);
+      if (throwOnError) {
+        throw new Error('Phiên đăng nhập chưa được kích hoạt. Nếu bạn vừa đăng ký, vui lòng xác nhận email rồi đăng nhập lại.');
+      }
       return;
     }
     if (res.ok) {
       const data = (await res.json()) as FinanceSnapshot;
       setSnapshot(data);
+      return;
+    }
+    const errData = (await res.json().catch(() => ({}))) as { error?: string };
+    if (throwOnError) {
+      throw new Error(errData.error || 'Không thể kết nối cơ sở dữ liệu.');
     }
   }, []);
 
   if (!snapshot) {
-    return <AuthView signupDisabled={signupDisabled} onAuthenticated={refreshSnapshot} />;
+    return <AuthView signupDisabled={signupDisabled} onAuthenticated={() => refreshSnapshot(true)} />;
   }
 
   const unreadCount = snapshot.notifications.filter((n) => !n.isRead).length;
